@@ -3,6 +3,9 @@ package async_go
 import (
 	"context"
 	"errors"
+	"fmt"
+	"io"
+	"net/http"
 	"testing"
 	"time"
 )
@@ -244,4 +247,28 @@ func TestRetryCtx(t *testing.T) {
 	if err == nil {
 		t.Fatal("RetryCtx expected timeout")
 	}
+}
+
+func TestHttpAwaitAll(t *testing.T) {
+	urls := []string{
+		"https://httpbin.org/get",
+		"https://reqres.in/api/users?page=2",
+	}
+
+	tasks := make([]func() (string, error), len(urls))
+	for i, u := range urls {
+		u := u
+		tasks[i] = func() (string, error) {
+			resp, err := http.Get(u)
+			if err != nil {
+				return "", err
+			}
+			defer resp.Body.Close()
+			body, _ := io.ReadAll(resp.Body)
+			return string(body), nil
+		}
+	}
+
+	res, err := AwaitAll(tasks...)
+	fmt.Println(res, err)
 }
